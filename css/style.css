@@ -163,6 +163,7 @@ input[type=checkbox]:indeterminate{background-color:var(--accent);background-ima
 .vuln-sev-moderate,.vuln-sev-medium{background:#ca8a04}
 .vuln-sev-low{background:#65a30d}
 .vuln-sev-unknown{background:#5b5673}
+.vuln-sev-none{background:#5b5673}
 /* ---------- Payload Browser ---------- */
 .pay-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}
 .pay-cat{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--border2);color:var(--text);border-radius:9px;padding:10px 13px;font-size:13px;margin-bottom:8px}

@@ -35,7 +35,7 @@ Nothing is uploaded. Nothing to install. No build step.
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/csrf.png" alt="CSRF PoC Generator"><br><sub><b>CSRF PoC Generator</b> — raw request in, PoC out</sub></td>
-<td width="50%"><img src="docs/screenshots/jwt.png" alt="JWT Decoder with epoch converter"><br><sub><b>JWT Decoder</b> — editable decoded JSON + epoch converter popup (blurred backdrop)</sub></td>
+<td width="50%"><img src="docs/screenshots/jwt.png" alt="JWT Decoder with epoch converter"><br><sub><b>JWT Decoder</b> — editable decoded JSON + epoch converter</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/clickjacker.png" alt="Clickjacker"><br><sub><b>Clickjacker</b> — transparent frame over a decoy button</sub></td>
