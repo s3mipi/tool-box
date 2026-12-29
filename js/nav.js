@@ -27,6 +27,39 @@ $("#collapseBtn").addEventListener("click",()=>{
   document.body.classList.toggle("collapsed");
   $("#collapseBtn").firstChild.textContent=document.body.classList.contains("collapsed")?"⇥ ":"⇤ ";
 });
+/* Save settings: force every current setting into IndexedDB (survives close/reopen).
+   Wired here (separate script) so a theme-init error can never kill the button,
+   and each step is guarded so one failure still lets the rest save. */
+$("#settingsSaveBtn").addEventListener("click",async()=>{
+  const btn=$("#settingsSaveBtn");
+  const old=btn.textContent;
+  btn.textContent="Saving…";
+  let err="";
+  const step=fn=>{try{fn();}catch(e){err=err||e.message;}};
+  step(()=>{
+    const sel=document.querySelector(".mode-btn.sel");
+    const mode=sel?sel.dataset.setMode:(localStorage.getItem("tool-mode")||"dark");
+    if(typeof applyMode==="function")applyMode(mode);
+  });
+  step(()=>{if(typeof applyCustomAccent==="function")applyCustomAccent(Number($("#accentHue").value),Number($("#accentSat").value),Number($("#accentLight").value));});
+  step(()=>{if(typeof applyFontFamily==="function")applyFontFamily($("#fontFamilySel").value);});
+  step(()=>{if(typeof applyFontColor==="function")applyFontColor(Number($("#fontHue").value),Number($("#fontSat").value),Number($("#fontLight").value));});
+  step(()=>{if(typeof applyGlassTint==="function")applyGlassTint(Number($("#wallGlass").value),Number($("#wallGlassLight").value));});
+  step(()=>{if(typeof applyGlassAlpha==="function")applyGlassAlpha(Number($("#wallGlassAlpha").value));});
+  step(()=>{
+    localStorage.setItem("tool-wallpaper-blur",$("#wallBlur").value);
+    localStorage.setItem("tool-wallpaper-grain",$("#wallGrain").value);
+    localStorage.setItem("tool-current-page",JSON.stringify({id:"settings"}));
+  });
+  step(()=>{if(typeof applyWallpaperSliders==="function")applyWallpaperSliders();});
+  let n=0;
+  try{
+    if(window.__toolboxSettingsFlush)n=await window.__toolboxSettingsFlush();
+    else err=err||"save helper unavailable";
+  }catch(e){err=err||e.message;}
+  btn.textContent=err?("Save failed: "+err):("Saved ✓ ("+n+" settings)");
+  setTimeout(()=>{btn.textContent=old;},4000);
+});
 /* Restore the tool you were on before refreshing */
 function restoreCurrentPage(){
   try{

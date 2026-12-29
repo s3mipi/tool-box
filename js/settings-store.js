@@ -72,13 +72,17 @@
     await Promise.all(entries.map(([k,v])=>idbPut(k,v)));
     return entries.length;
   };
+  /* Mirroring stays OFF until the restore below has finished: theme init
+     writes defaults (e.g. mode=dark) into localStorage on load, and mirroring
+     those would clobber the saved values in IndexedDB before they are read. */
+  let restored=false;
   Storage.prototype.setItem=function(key,value){
     origSet.call(this,key,value);
-    if(String(key).startsWith("tool-"))idbPut(String(key),String(value)).catch(()=>{});
+    if(restored&&String(key).startsWith("tool-"))idbPut(String(key),String(value)).catch(()=>{});
   };
   Storage.prototype.removeItem=function(key){
     origRemove.call(this,key);
-    if(String(key).startsWith("tool-"))idbDelete(String(key)).catch(()=>{});
+    if(restored&&String(key).startsWith("tool-"))idbDelete(String(key)).catch(()=>{});
   };
   (async()=>{
     try{
@@ -87,6 +91,7 @@
         try{origSet.call(localStorage,String(k),String(v));}catch(e){}
       }
     }catch(e){}
+    restored=true;
     try{window.dispatchEvent(new CustomEvent("toolbox-settings-loaded"));}catch(e){}
   })();
 })();

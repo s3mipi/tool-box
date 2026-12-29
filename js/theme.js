@@ -193,6 +193,7 @@ function applyFontFamily(value){
   if(sel)sel.value=value||"";
 }
 function applyFontColor(hue,sat,light,save=true,apply=true){
+  const isLight=document.documentElement.dataset.mode==="light";
   const hueEl=$("#fontHue"),satEl=$("#fontSat"),lightEl=$("#fontLight");
   if(sat===undefined)sat=satEl?Number(satEl.value):85;
   if(light===undefined)light=lightEl?Number(lightEl.value):62;
@@ -226,13 +227,13 @@ $("#fontPopup").addEventListener("click",e=>{if(e.target.id==="fontPopup")e.curr
 document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#fontPopup").classList.remove("open");});
 const savedFontFamily=localStorage.getItem("tool-font-family");
 if(savedFontFamily)applyFontFamily(savedFontFamily);
-{
+try{
   const fh=parseInt(localStorage.getItem("tool-font-hue")||"NaN",10);
   const fs=parseInt(localStorage.getItem("tool-font-sat")||"NaN",10);
   const fl=parseInt(localStorage.getItem("tool-font-light")||"NaN",10);
   if(!isNaN(fh))applyFontColor(fh,isNaN(fs)?85:fs,isNaN(fl)?62:fl,false,true);
   else applyFontColor(Number($("#accentHue")?$("#accentHue").value:262),85,62,false,false);
-}
+}catch(e){}
 (async()=>{
   try{
     const saved=await wallIdbGet();
@@ -242,7 +243,10 @@ if(savedFontFamily)applyFontFamily(savedFontFamily);
 /* Re-apply everything once IndexedDB-backed settings have been restored
    into localStorage (file:// localStorage does not survive browser close). */
 window.addEventListener("toolbox-settings-loaded",()=>{
-  try{applyMode(desiredMode);}catch(e){}
+  try{
+    const rm=localStorage.getItem("tool-mode");
+    applyMode(rm==="matrix"?"system":(rm||desiredMode));
+  }catch(e){}
   try{
     const ff=localStorage.getItem("tool-font-family");
     if(ff)applyFontFamily(ff);
@@ -259,27 +263,4 @@ window.addEventListener("toolbox-settings-loaded",()=>{
     applyGlassAlpha(isNaN(gt)?32:gt,false);
   }catch(e){}
   try{applyWallpaperSliders();}catch(e){}
-});
-/* Explicit save: force every current setting into IndexedDB (survives close/reopen) */
-$("#settingsSaveBtn").addEventListener("click",async()=>{
-  const btn=$("#settingsSaveBtn");
-  const old=btn.textContent;
-  try{
-    applyMode(desiredMode);
-    applyCustomAccent(Number($("#accentHue").value),Number($("#accentSat").value),Number($("#accentLight").value));
-    applyFontFamily($("#fontFamilySel").value);
-    applyFontColor(Number($("#fontHue").value),Number($("#fontSat").value),Number($("#fontLight").value));
-    applyGlassTint(Number($("#wallGlass").value),Number($("#wallGlassLight").value));
-    applyGlassAlpha(Number($("#wallGlassAlpha").value));
-    localStorage.setItem("tool-wallpaper-blur",$("#wallBlur").value);
-    localStorage.setItem("tool-wallpaper-grain",$("#wallGrain").value);
-    localStorage.setItem("tool-current-page",JSON.stringify({id:"settings"}));
-    applyWallpaperSliders();
-    let n=0;
-    if(window.__toolboxSettingsFlush)n=await window.__toolboxSettingsFlush();
-    btn.textContent="Saved ✓ ("+n+" settings)";
-  }catch(e){
-    btn.textContent="Save failed: "+e.message;
-  }
-  setTimeout(()=>{btn.textContent=old;},2500);
 });
