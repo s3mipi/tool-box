@@ -195,3 +195,13 @@ $("#resFilter").addEventListener("input",renderResources);
 $("#resExpandAll").addEventListener("click",()=>{RESOURCES.forEach(c=>expanded.add(c.cat));renderResources();});
 $("#resCollapseAll").addEventListener("click",()=>{expanded.clear();renderResources();});
 renderResources();
+/* localStorage may have been empty at parse time (file:// restart) and only
+   filled by the IndexedDB restore — reload once it lands so deletions and
+   edits saved there are what you see, not the seed. */
+window.addEventListener("toolbox-settings-loaded",()=>{
+  RESOURCES=loadResources();
+  try{favs=new Set(JSON.parse(localStorage.getItem("tool-favs-v1")||"[]"));}catch(e){favs=new Set();}
+  expanded=new Set(RESOURCES.map(c=>c.cat));
+  populateCatFilter();
+  renderResources();
+});

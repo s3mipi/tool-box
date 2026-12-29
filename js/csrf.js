@@ -26,7 +26,7 @@ function parseRequest(raw){
   const head=sep>=0?raw.slice(0,sep):raw;
   const body=sep>=0?raw.slice(sep+2):"";
   const lines=head.split("\n").filter(l=>l.trim()!=="");
-  if(!lines.length)throw new Error("Empty input — paste a Burp request first.");
+  if(!lines.length)throw new Error("Empty input — paste a request first.");
   const reqLine=lines[0].trim().split(/\s+/);
   let method=(reqLine[0]||"GET").toUpperCase();
   let target=reqLine[1]||"/";

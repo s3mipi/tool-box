@@ -22,6 +22,22 @@ function applyCustomAccent(hue,sat,light,save=true){
   st.setProperty("--accent-hover",hover);
   if(isLight)st.removeProperty("--soft");
   else st.setProperty("--soft",hslToHex(hue,sat,82));
+  /* Neutral surfaces follow the accent hue as tinted greys, so boxes/buttons
+     re-tint with the accent instead of staying violet-grey. */
+  const ns=isLight?Math.max(6,Math.min(22,sat*.18)):Math.max(6,Math.min(20,sat*.16));
+  if(isLight){
+    st.setProperty("--bg",hslToHex(hue,ns,96));
+    st.setProperty("--panel",hslToHex(hue,ns*.5,98));
+    st.setProperty("--panel2",hslToHex(hue,ns,93));
+    st.setProperty("--input",hslToHex(hue,ns*.4,99));
+    st.setProperty("--hover",hslToHex(hue,ns,94));
+  }else{
+    st.setProperty("--bg",hslToHex(hue,ns,5));
+    st.setProperty("--input",hslToHex(hue,ns,4));
+    st.setProperty("--panel",hslToHex(hue,ns,8));
+    st.setProperty("--panel2",hslToHex(hue,ns,10.5));
+    st.setProperty("--hover",hslToHex(hue,ns,13));
+  }
   const hexEl=$("#accentHex");
   if(hexEl)hexEl.textContent=accent.toUpperCase();
   if(save){
@@ -190,7 +206,17 @@ function applyFontFamily(value){
   if(value){st.setProperty("--font-family",value);localStorage.setItem("tool-font-family",value);}
   else{st.removeProperty("--font-family");localStorage.removeItem("tool-font-family");}
   const sel=$("#fontFamilySel");
-  if(sel)sel.value=value||"";
+  if(sel){
+    const prevCustom=sel.querySelector('option[data-custom="1"]');
+    if(prevCustom&&prevCustom.value!==value)prevCustom.remove();
+    if(value&&![...sel.options].some(o=>o.value===value)){
+      const opt=document.createElement("option");
+      opt.value=value;opt.dataset.custom="1";opt.textContent=value+" (custom)";
+      const customOpt=sel.querySelector('option[value="__custom"]');
+      if(customOpt)sel.insertBefore(opt,customOpt);else sel.appendChild(opt);
+    }
+    sel.value=value||"";
+  }
 }
 function applyFontColor(hue,sat,light,save=true,apply=true){
   const isLight=document.documentElement.dataset.mode==="light";
@@ -217,7 +243,15 @@ function applyFontColor(hue,sat,light,save=true,apply=true){
     localStorage.setItem("tool-font-light",String(light));
   }
 }
-$("#fontFamilySel").addEventListener("change",e=>applyFontFamily(e.target.value));
+$("#fontFamilySel").addEventListener("change",e=>{
+  if(e.target.value==="__custom"){
+    const name=prompt("Font family name installed on your system (e.g. Comic Sans MS):","");
+    if(name&&name.trim())applyFontFamily(name.trim());
+    else e.target.value=localStorage.getItem("tool-font-family")||"";
+    return;
+  }
+  applyFontFamily(e.target.value);
+});
 $("#fontHue").addEventListener("input",e=>applyFontColor(Number(e.target.value)));
 $("#fontSat").addEventListener("input",e=>applyFontColor(Number($("#fontHue").value),Number(e.target.value)));
 $("#fontLight").addEventListener("input",e=>applyFontColor(Number($("#fontHue").value),undefined,Number(e.target.value)));

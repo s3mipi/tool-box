@@ -23,10 +23,24 @@ document.querySelectorAll("#toolNav .nav-btn").forEach(btn=>{
   btn.addEventListener("click",()=>activateTool(btn));
 });
 $("#settingsBtn").addEventListener("click",()=>activateTool($("#settingsBtn")));
-$("#collapseBtn").addEventListener("click",()=>{
+let collapseTouched=false;
+function applyStoredCollapsed(){
+  if(collapseTouched)return;
+  try{
+    if(window.innerWidth<680){document.body.classList.add("collapsed");document.documentElement.dataset.collapsed="1";}
+    else if(localStorage.getItem("tool-collapsed")==="1"){document.body.classList.add("collapsed");document.documentElement.dataset.collapsed="1";}
+    else if(localStorage.getItem("tool-collapsed")==="0"){document.body.classList.remove("collapsed");delete document.documentElement.dataset.collapsed;}
+  }catch(e){}
+}
+$("#logoBtn").addEventListener("click",()=>{
+  collapseTouched=true;
   document.body.classList.toggle("collapsed");
-  $("#collapseBtn").firstChild.textContent=document.body.classList.contains("collapsed")?"⇥ ":"⇤ ";
+  if(document.body.classList.contains("collapsed"))document.documentElement.dataset.collapsed="1";
+  else delete document.documentElement.dataset.collapsed;
+  try{localStorage.setItem("tool-collapsed",document.body.classList.contains("collapsed")?"1":"0");}catch(e){}
 });
+applyStoredCollapsed();
+window.addEventListener("toolbox-settings-loaded",applyStoredCollapsed);
 /* Save settings: force every current setting into IndexedDB (survives close/reopen).
    Wired here (separate script) so a theme-init error can never kill the button,
    and each step is guarded so one failure still lets the rest save. */

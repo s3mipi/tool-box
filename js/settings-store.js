@@ -18,7 +18,7 @@
         req.onupgradeneeded=()=>req.result.createObjectStore("kv");
         req.onsuccess=()=>resolve(req.result);
         req.onerror=()=>reject(req.error);
-      }).catch(()=>null);
+      }).catch(()=>{dbPromise=null;return null;});
     }
     return dbPromise;
   }

@@ -9,6 +9,13 @@ function normalizePayloadCollections(raw){
     return{name:c.name||"",category:c.category||"Imported",sections:sections.length?sections:[{title:null,payloads:[]}]};
   });
 }
+/* Tombstones for collections/sections the user deleted: folder sync and seed
+   merges must never resurrect them. Keys are "collectionName|sectionTitle"
+   ("*" section = whole collection). Persisted so deletes survive reopen. */
+let paySyncSkip=new Set();
+try{const sk=JSON.parse(localStorage.getItem("tool-payloads-syncskip")||"null");if(Array.isArray(sk))paySyncSkip=new Set(sk);}catch(e){}
+function paySyncSkipKey(collName,secTitle){return collName+"|"+(secTitle||"");}
+function savePaySyncSkip(){try{localStorage.setItem("tool-payloads-syncskip",JSON.stringify([...paySyncSkip]));}catch(e){}}
 function loadPayloadCollections(){
   const seed=normalizePayloadCollections(window.PAYLOAD_SEED||[]);
   const seedVer=window.PAYLOAD_SEED_VERSION||1;
@@ -25,9 +32,11 @@ function loadPayloadCollections(){
     /* New seed snapshot: refresh seed sections (source .txt files win),
        keep custom sections/collections and imports untouched. */
     seed.forEach(sc=>{
+      if(paySyncSkip.has(paySyncSkipKey(sc.name,"*")))return;
       const target=cols.find(c=>c.name===sc.name);
       if(!target){cols.push(sc);return;}
       sc.sections.forEach(ss=>{
+        if(paySyncSkip.has(paySyncSkipKey(sc.name,ss.title||"")))return;
         const existing=target.sections.find(s=>(s.title||null)===(ss.title||null));
         if(existing)existing.payloads=[...ss.payloads];
         else target.sections.push({title:ss.title,payloads:[...ss.payloads]});
@@ -73,6 +82,7 @@ function deletePayCollection(ci){
   const c=PAYLOAD_COLLECTIONS[ci];
   if(!c)return;
   if(!confirm('Remove collection "'+payCollLabel(c)+'" and its '+payCollCount(c)+" payload(s)?"))return;
+  paySyncSkip.add(paySyncSkipKey(c.name,"*"));savePaySyncSkip();
   PAYLOAD_COLLECTIONS.splice(ci,1);
   payChecked=new Set([...payChecked].filter(i=>i!==ci).map(i=>i>ci?i-1:i));
   if(paySelected===String(ci))paySelected="__all";
@@ -86,12 +96,14 @@ function deletePaySection(ci,si){
   const checkedTexts=s.payloads.filter(t=>payCheckedItems.has(payItemKey(ci,si,t)));
   if(checkedTexts.length){
     if(!confirm('Delete '+checkedTexts.length+' checked item(s) from "'+title+'"?'))return;
+    paySyncSkip.add(paySyncSkipKey(c.name,s.title||""));savePaySyncSkip();
     s.payloads=s.payloads.filter(t=>!payCheckedItems.has(payItemKey(ci,si,t)));
     checkedTexts.forEach(t=>payCheckedItems.delete(payItemKey(ci,si,t)));
     savePayloadCollections();renderPayloads();
     return;
   }
   if(!confirm('Delete section "'+title+'" and its '+s.payloads.length+" payload(s)?"))return;
+  paySyncSkip.add(paySyncSkipKey(c.name,s.title||""));savePaySyncSkip();
   c.sections.splice(si,1);
   if(!c.sections.length)c.sections.push({title:null,payloads:[]});
   payCollapsed.delete(secKey(ci,si));
@@ -360,7 +372,7 @@ const PAYLOAD_SOURCE_FILES=[
   {file:"command injection.txt",cat:"Command Injection"},
   {file:"SQLI_payloads_merged.txt",cat:"SQLi"}
 ];
-let paySyncInFlight=false,payDirHandle=null;
+let paySyncInFlight=false;
 function setPaySyncStatus(msg){const el=$("#paySyncStatus");if(el)el.textContent="Auto-sync: "+msg;}
 function parsePayloadText(text,filename){
   const sections=[{title:null,payloads:[]}],seen=new Set();
@@ -380,6 +392,7 @@ function parsePayloadText(text,filename){
   return kept.length?kept:[{title:null,payloads:[]}];
 }
 function mergePaySourceSections(def,sections){
+  if(paySyncSkip.has(paySyncSkipKey(def.file,"*")))return false;
   let changed=false;
   let target=PAYLOAD_COLLECTIONS.find(c=>c.name===def.file);
   if(!target){
@@ -388,6 +401,7 @@ function mergePaySourceSections(def,sections){
     return true;
   }
   sections.forEach(ss=>{
+    if(paySyncSkip.has(paySyncSkipKey(def.file,ss.title||"")))return;
     const existing=target.sections.find(s=>(s.title||null)===(ss.title||null));
     if(existing){
       if(JSON.stringify(existing.payloads)!==JSON.stringify(ss.payloads)){existing.payloads=[...ss.payloads];changed=true;}
@@ -398,93 +412,13 @@ function mergePaySourceSections(def,sections){
   });
   return changed;
 }
-function idbOpenHandles(){
-  return new Promise((resolve,reject)=>{
-    const req=indexedDB.open("toolbox-fs",1);
-    req.onupgradeneeded=()=>req.result.createObjectStore("handles");
-    req.onsuccess=()=>resolve(req.result);
-    req.onerror=()=>reject(req.error);
-  });
-}
-async function idbSetHandle(handle){
-  const db=await idbOpenHandles();
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction("handles","readwrite");
-    tx.objectStore("handles").put(handle,"payloadsDir");
-    tx.oncomplete=()=>resolve();
-    tx.onerror=()=>reject(tx.error);
-  });
-}
-async function idbGetHandle(){
-  const db=await idbOpenHandles();
-  return new Promise((resolve,reject)=>{
-    const req=db.transaction("handles","readonly").objectStore("handles").get("payloadsDir");
-    req.onsuccess=()=>resolve(req.result||null);
-    req.onerror=()=>reject(req.error);
-  });
-}
-async function ensureDirPermission(dir,request){
-  try{
-    if(await dir.queryPermission({mode:"read"})==="granted")return true;
-    if(request&&await dir.requestPermission({mode:"read"})==="granted")return true;
-  }catch(e){}
-  return false;
-}
-async function linkPayloadFolder(){
-  if(!window.showDirectoryPicker){setPaySyncStatus("folder linking is not supported in this browser");return;}
-  try{
-    if(payDirHandle&&await ensureDirPermission(payDirHandle,true)){syncPayloadFilesFromDisk(true);return;}
-    const dir=await window.showDirectoryPicker({id:"toolbox-payloads",mode:"read"});
-    payDirHandle=dir;
-    try{await idbSetHandle(dir);}catch(e){}
-    syncPayloadFilesFromDisk(true);
-  }catch(e){
-    if(e.name!=="AbortError")setPaySyncStatus("link failed — "+(e.message||e));
-  }
-}
-$("#payLinkFolderBtn").addEventListener("click",linkPayloadFolder);
-async function initLinkedPayloadFolder(){
-  if(!window.showDirectoryPicker){
-    const btn=$("#payLinkFolderBtn");
-    if(btn)btn.style.display="none";
-    return;
-  }
-  try{
-    const h=await idbGetHandle();
-    if(!h)return;
-    payDirHandle=h;
-    if(await ensureDirPermission(h,false))syncPayloadFilesFromDisk();
-    else setPaySyncStatus("folder linked — click Link Payloads folder to reconnect");
-  }catch(e){}
-}
-async function syncPayloadFilesFromDisk(requestPermission=false){
+async function syncPayloadFilesFromDisk(){
   if(paySyncInFlight)return;
   paySyncInFlight=true;
   try{
     let ok=0,changed=false;
-    if(payDirHandle){
-      const granted=await ensureDirPermission(payDirHandle,requestPermission);
-      if(granted){
-        for(const def of PAYLOAD_SOURCE_FILES){
-          try{
-            const fh=await payDirHandle.getFileHandle(def.file);
-            const text=await (await fh.getFile()).text();
-            ok++;
-            if(mergePaySourceSections(def,parsePayloadText(text,def.file)))changed=true;
-          }catch(e){}
-        }
-        if(ok){
-          if(changed){savePayloadCollections();renderPayloads();}
-          setPaySyncStatus("on (linked folder) — last checked "+new Date().toLocaleTimeString()+(changed?" (updated)":""));
-          return;
-        }
-      }else if(location.protocol==="file:"){
-        setPaySyncStatus("folder linked — click Link Payloads folder to reconnect");
-        return;
-      }
-    }
     if(location.protocol==="file:"){
-      setPaySyncStatus("unavailable on file:// — link the Payloads folder or serve via http://localhost:8000/Tool%20Box/");
+      setPaySyncStatus("unavailable on file:// — serve via http://localhost:8000/Tool%20Box/");
       return;
     }
     for(const def of PAYLOAD_SOURCE_FILES){
@@ -506,5 +440,21 @@ async function syncPayloadFilesFromDisk(requestPermission=false){
 }
 renderPayloads();
 syncPayloadFilesFromDisk();
-initLinkedPayloadFolder();
 setInterval(()=>{if(!document.hidden)syncPayloadFilesFromDisk();},5000);
+/* localStorage may have been empty at parse time (file:// restart) and only
+   filled by the IndexedDB restore — reload collections (and tombstones) once
+   it lands so deletions saved there win over the seed on screen. */
+window.addEventListener("toolbox-settings-loaded",()=>{
+  try{const sk=JSON.parse(localStorage.getItem("tool-payloads-syncskip")||"null");paySyncSkip=new Set(Array.isArray(sk)?sk:[]);}catch(e){}
+  const fresh=loadPayloadCollections();
+  PAYLOAD_COLLECTIONS.length=0;
+  PAYLOAD_COLLECTIONS.push(...fresh);
+  payChecked=new Set(PAYLOAD_COLLECTIONS.map((_,i)=>i));
+  try{
+    const sc=JSON.parse(localStorage.getItem("tool-payloads-checked")||"null");
+    if(Array.isArray(sc))payChecked=new Set(PAYLOAD_COLLECTIONS.map(c=>c.category+"|"+c.name).map((k,i)=>sc.includes(k)?i:-1).filter(i=>i>=0));
+  }catch(e){}
+  payCheckedItems.clear();
+  paySelected="__all";
+  renderPayloads();
+});
