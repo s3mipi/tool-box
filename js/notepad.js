@@ -43,7 +43,7 @@ function npRenderTabs(){
     "<button type='button' class='np-tab"+(t.id===npActiveId?" active":"")+"' data-np-tab='"+escAttr(t.id)+"'>"+
     "<span class='np-label'>"+esc(t.title||"Untitled")+"</span>"+
     "<span class='np-close' data-np-close='"+escAttr(t.id)+"' title='Close tab'>×</span></button>"
-  ).join("");
+  ).join("")+"<button type='button' class='np-add' id='npAddBtn' title='New tab'>+</button>";
   document.querySelectorAll("[data-np-tab]").forEach(b=>b.addEventListener("click",()=>{
     npSyncFromEditor();
     npActiveId=b.dataset.npTab;
@@ -55,6 +55,48 @@ function npRenderTabs(){
     e.stopPropagation();
     npCloseTab(b.dataset.npClose);
   }));
+  const npAdd=$("#npAddBtn");
+  if(npAdd)npAdd.addEventListener("click",npNewTab);
+  /* drag to reorder */
+  let npDragId=null;
+  const npClearMarks=()=>document.querySelectorAll("[data-np-tab]").forEach(x=>x.classList.remove("dragging","drop-before","drop-after"));
+  document.querySelectorAll("[data-np-tab]").forEach(b=>{
+    b.draggable=true;
+    b.addEventListener("dragstart",e=>{
+      npDragId=b.dataset.npTab;
+      b.classList.add("dragging");
+      e.dataTransfer.effectAllowed="move";
+      try{e.dataTransfer.setData("text/plain",npDragId);}catch(err){}
+    });
+    b.addEventListener("dragend",()=>{npDragId=null;npClearMarks();});
+    b.addEventListener("dragover",e=>{
+      if(!npDragId||npDragId===b.dataset.npTab)return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect="move";
+      const r=b.getBoundingClientRect();
+      const after=e.clientX>r.left+r.width/2;
+      document.querySelectorAll("[data-np-tab]").forEach(x=>x.classList.remove("drop-before","drop-after"));
+      b.classList.add(after?"drop-after":"drop-before");
+    });
+    b.addEventListener("dragleave",()=>b.classList.remove("drop-before","drop-after"));
+    b.addEventListener("drop",e=>{
+      e.preventDefault();
+      const from=npTabs.findIndex(t=>t.id===npDragId);
+      let to=npTabs.findIndex(t=>t.id===b.dataset.npTab);
+      if(from<0||to<0){npDragId=null;npClearMarks();return;}
+      const r=b.getBoundingClientRect();
+      if(e.clientX>r.left+r.width/2)to++;
+      npDragId=null;
+      npClearMarks();
+      if(from===to||from===to-1)return;
+      npSyncFromEditor();
+      npTouched=true;
+      const moved=npTabs.splice(from,1)[0];
+      npTabs.splice(to>from?to-1:to,0,moved);
+      npSave();
+      npRenderTabs();
+    });
+  });
 }
 function npNewTab(){
   npSyncFromEditor();
@@ -115,7 +157,6 @@ $("#npTitle").addEventListener("input",e=>{
   }
   npSaveSoon();
 });
-$("#npNewBtn").addEventListener("click",npNewTab);
 $("#npDeleteBtn").addEventListener("click",()=>{if(npActiveId)npCloseTab(npActiveId);});
 $("#npCopyBtn").addEventListener("click",async()=>{
   const btn=$("#npCopyBtn"),orig=btn.textContent;

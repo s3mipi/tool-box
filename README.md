@@ -64,7 +64,7 @@ Settings live on their own page and apply instantly:
 - **Themes** — Dark, Light, and System (follows your OS), with a **custom accent colour** HSL mixer whose hue also tints the neutral surfaces (panels, buttons, boxes)
 - **Wallpaper** — your own image with adjustable box blur, grain, and a glass-tint customiser (hue / lightness / transparency)
 - **Fonts** — 22 built-in families plus a **+ Custom font…** entry for any locally installed font, and a separate font-colour HSL mixer that adapts automatically per theme
-- **Collapsible sidebar** — click the **Tool Box** logo to collapse/expand; the state persists
+- **Collapsible sidebar** — click the **Tool Box** logo to collapse/expand; the state persists. The logo automatically changes colour based on the theme — white on dark backgrounds and black on light backgrounds for optimal contrast.
 - **Flicker-free loads** — your theme is applied before first paint
 
 Settings persist across browser restarts (mirrored into IndexedDB, since `file://` pages lose

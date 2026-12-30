@@ -89,7 +89,10 @@
 <div id="wallpaperLayer" aria-hidden="true"></div>
 
 <aside id="sidebar">
-  <button class="logo" id="logoBtn" type="button" title="Collapse / expand sidebar"><svg class="ico-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M2 13h20"/><path d="M10 13h4v3.5h-4z"/></svg> <span class="hide-c">Tool Box</span></button>
+  <button class="logo" id="logoBtn" type="button" title="Collapse / expand sidebar">
+    <img id="logoImg" src="Gemini_Generated_Image_7204fcf5ff2f5676.png" alt="Tool Box" style="width:32px;height:auto;">
+    <span class="hide-c">Tool Box</span>
+  </button>
   <div class="side-sep" aria-hidden="true"></div>
   <div class="nav-label hide-c">Pentest Tools</div>
   <nav id="toolNav">
@@ -392,7 +395,6 @@
   <section class="panel">
     <div class="np-tabbar">
       <div id="npTabs" class="np-tabs"></div>
-      <button class="btn ghost small" id="npNewBtn" title="New tab">+ New tab</button>
     </div>
     <div class="res-head" style="margin:14px 0 0">
       <input type="text" id="npTitle" placeholder="Tab name" spellcheck="false" style="max-width:240px">
@@ -468,9 +470,6 @@
   <p class="sub">Curated pentest references. Click a category to expand it, star ★ a resource to pin it to the Favorites group at the top.</p>
   <section class="panel">
     <div class="res-head">
-      <select id="resSearch" style="background:var(--input)" placeholder="">
-        <option value="">All categories</option>
-      </select>
       <input type="text" id="resFilter" placeholder="Filter resources…" style="flex:2;min-width:200px">
       <button class="btn ghost small" id="resExpandAll">Expand all</button>
       <button class="btn ghost small" id="resCollapseAll">Collapse all</button>

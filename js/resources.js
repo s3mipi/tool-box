@@ -56,12 +56,11 @@ function resRow(item){
     "<td class='res-link'><a href='"+escAttr(resHref(item.url))+"' target='_blank' rel='noopener'"+(local?" data-localpath='"+escAttr(item.url)+"' title='Copy path — paste in File Explorer'":"")+">"+esc(item.url)+"</a><span class='res-actions'><button class='copy-btn' data-copy='"+escAttr(item.url)+"'>Copy</button><button class='copy-btn' data-edit='"+escAttr(item.url)+"'>Edit</button><button class='copy-btn' data-del='"+escAttr(item.url)+"'>Delete</button></span></td></tr>";
 }
 function renderResources(){
-  const catFilter=$("#resSearch").value;
   const q=$("#resFilter").value.trim().toLowerCase();
   let html="",any=false;
   const match=i=>!q||i.name.toLowerCase().includes(q)||i.url.toLowerCase().includes(q);
   const allItems=RESOURCES.flatMap(c=>c.items);
-  const favItems=allItems.filter(i=>favs.has(resKey(i))&&match(i)&&(!catFilter||RESOURCES.some(c=>c.cat===catFilter&&c.items.includes(i))));
+  const favItems=allItems.filter(i=>favs.has(resKey(i))&&match(i));
   const block=(title,items,forceOpen)=>{
     if(!items.length)return;
     any=true;
@@ -71,7 +70,6 @@ function renderResources(){
   };
   if(favItems.length)block("★ Favorites",favItems,true);
   RESOURCES.forEach(c=>{
-    if(catFilter&&c.cat!==catFilter)return;
     block(c.cat,c.items.filter(match),false);
   });
   $("#resBody").innerHTML=html;
@@ -107,12 +105,6 @@ function renderResources(){
     expanded.has(c)?expanded.delete(c):expanded.add(c);
     renderResources();
   }));
-}
-function populateCatFilter(){
-  const sel=$("#resSearch"),cur=sel.value;
-  sel.length=1;
-  RESOURCES.forEach(c=>{const o=document.createElement("option");o.value=c.cat;o.textContent=c.cat;sel.appendChild(o);});
-  sel.value=RESOURCES.some(c=>c.cat===cur)?cur:"";
 }
 function findResource(url){
   for(const c of RESOURCES){const item=c.items.find(i=>i.url===url);if(item)return{cat:c.cat,item};}
@@ -186,11 +178,8 @@ $("#resSaveBtn").addEventListener("click",()=>{
   editingUrl=null;
   $("#resForm").style.display="none";
   expanded.add(catName);
-  populateCatFilter();
   renderResources();
 });
-populateCatFilter();
-$("#resSearch").addEventListener("change",renderResources);
 $("#resFilter").addEventListener("input",renderResources);
 $("#resExpandAll").addEventListener("click",()=>{RESOURCES.forEach(c=>expanded.add(c.cat));renderResources();});
 $("#resCollapseAll").addEventListener("click",()=>{expanded.clear();renderResources();});
@@ -202,6 +191,5 @@ window.addEventListener("toolbox-settings-loaded",()=>{
   RESOURCES=loadResources();
   try{favs=new Set(JSON.parse(localStorage.getItem("tool-favs-v1")||"[]"));}catch(e){favs=new Set();}
   expanded=new Set(RESOURCES.map(c=>c.cat));
-  populateCatFilter();
   renderResources();
 });
